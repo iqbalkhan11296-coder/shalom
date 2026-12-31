@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car wash billing</title>
+<meta name="claude:search" content="A billing page for a car wash and wheel alignment counter. Pick a car by company and model or search for it, add car wash and other items, and total the bill. Also a point of sale or invoice page.">
+<style>
+:root{--ink:#14213d;--mut:#5b6478;--bg:#eef1f6;--card:#fff;--line:#d8dde8;--brand:#0f4c81;--soft:#e8f1fb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--brand);color:#fff;padding:10px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+header input{background:transparent;border:1px solid transparent;color:#fff;border-radius:6px;padding:5px 8px;font:inherit}
+header input::placeholder{color:#d5e6f7}header input:hover,header input:focus{border-color:#ffffff80}
+#biz{font-size:20px;font-weight:700;flex:1 1 220px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;padding:14px;max-width:1300px;margin:auto}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+input,select,button{font:inherit;color:inherit}
+.f{width:100%;border:1px solid #aab3c5;border-radius:7px;padding:8px 10px;background:#fff}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:7px;padding:8px 12px}
+button:hover{border-color:var(--brand)}
+button.primary{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:1px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.browse{display:grid;grid-template-columns:170px minmax(0,1fr);gap:12px;margin-top:10px}
+#companies{display:flex;flex-direction:column;gap:2px;max-height:68vh;overflow:auto;padding:3px}
+#companies button{display:flex;justify-content:space-between;text-align:left;border:0;padding:6px 9px}
+#companies button[aria-current=true]{background:var(--brand);color:#fff}
+#results{max-height:68vh;overflow:auto;padding:3px}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px;color:var(--brand)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:16px}
+.item .f{padding:4px 6px}div.item{border:1px solid var(--brand);border-radius:7px;padding:8px 12px}
+.item{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+.item b{font-variant-numeric:tabular-nums;color:var(--brand)}.item .na{color:#9a5b00;font-weight:400;font-size:13px}
+#companySel{display:none;margin-top:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{display:block;font-size:12px;color:var(--mut)}label .f{margin-top:2px;color:var(--ink);font-size:15px}
+table{width:100%;border-collapse:collapse;margin:10px 0}
+th,td{padding:6px 3px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}th{font-size:12px;color:var(--mut)}
+td input{border:1px solid var(--line);border-radius:6px;padding:4px;text-align:right}
+.q{width:46px}.r{width:76px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.x{border:0;padding:4px 8px;color:#a11}
+.tot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}
+.tot .f{width:100px;text-align:right;padding:4px 8px}
+.grand{font-size:22px;font-weight:700;border-top:2px solid var(--ink);margin-top:6px;padding-top:8px}
+.empty{color:var(--mut);text-align:center;padding:18px 8px}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;font-weight:600}
+.add{display:grid;grid-template-columns:1fr 90px auto;gap:6px;margin-top:8px}
+#msg{min-height:20px;font-size:13px;color:var(--mut);margin-top:6px}#msg button{padding:2px 8px}
+#receipt{display:none}
+#jump{display:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+@media(max-width:620px){.browse{grid-template-columns:1fr}#jump{display:block;position:sticky;bottom:8px;margin:0 14px 8px;width:calc(100% - 28px)}#companies{display:none}#companySel{display:block}}
+@media print{
+ header,main,#jump{display:none!important}body{background:#fff;color:#000}
+ #receipt{display:block;max-width:80mm;margin:0 auto;font-size:12px}
+ #receipt h2{margin:0;text-align:center;font-size:17px}#receipt p{margin:2px 0}
+ .c{text-align:center}#receipt th,#receipt td{color:#000;padding:3px}
+}
+</style>
+</head>
+<body>
+<header>
+ <input id="biz" aria-label="Business name" placeholder="Your car wash name (click to type)">
+ <input id="addr" aria-label="Address" placeholder="Address / place">
+ <input id="tel" aria-label="Business phone" placeholder="Phone">
+</header>
+<main>
+<section class="card" aria-label="Price list">
+ <div class="seg">
+  <button data-mode="align" aria-pressed="true">Alignment</button>
+  <button data-mode="full" aria-pressed="false">Car wash (full wash)</button>
+  <button data-mode="body" aria-pressed="false">Wash (full body)</button>
+  <button id="edit" aria-pressed="false" style="margin-left:auto">Edit prices</button>
+ </div>
+ <label class="vh" for="search">Search car or service</label>
+ <input id="search" class="f" type="search" autocomplete="off">
+ <select id="companySel" class="f" aria-label="Company"></select>
+ <div class="browse">
+  <nav id="companies" aria-label="Companies"></nav>
+  <div id="results"></div>
+ </div>
+</section>
+<section class="card" aria-label="Current bill">
+ <div class="tot"><strong>Bill no. <span id="billNo"></span></strong><span id="date"></span></div>
+ <div class="row2">
+  <label>Customer name<input class="f" id="cust"></label>
+  <label>Customer phone<input class="f" id="cphone" inputmode="tel"></label>
+  <label>Vehicle number<input class="f" id="reg" placeholder="KL 07 AB 1234" style="text-transform:uppercase"></label>
+  <label>Car<input class="f" id="car" placeholder="Fills when you pick"></label>
+ </div>
+ <div id="lines"></div>
+ <form id="custom">
+  <div class="add">
+   <input class="f" id="cName" aria-label="Item name" placeholder="Polish, vacuum…" required>
+   <input class="f" id="cPrice" aria-label="Price in rupees" type="number" min="0" step="any" placeholder="₹" required>
+   <button>Add item</button>
+  </div>
+  <label style="margin-top:4px"><input type="checkbox" id="keep" checked> Save this item to my items (shown in the wash tabs)</label>
+ </form>
+ <div class="tot" style="margin-top:10px"><label for="disc">Discount (₹)</label><input class="f" id="disc" type="number" min="0" step="any" placeholder="0"></div>
+ <div class="tot"><label for="pay">Paid by</label><select class="f" id="pay" style="width:100px"><option>Cash</option><option>UPI</option><option>Card</option><option>Credit</option></select></div>
+ <div class="tot grand"><span>Total</span><span id="total"></span></div>
+ <div class="row2" style="margin-top:8px"><button class="primary" id="print">Print bill</button><button id="new">Start new bill</button></div>
+ <button id="copy" style="width:100%;margin-top:8px">Copy bill as text (for WhatsApp)</button>
+ <div id="msg" role="status"></div>
+</section>
+</main>
+<button id="jump" class="primary"></button>
+<div id="receipt"></div>
+<script>
+const RAW=`Ape|Ape Truck:450
+Ashok Leyland|Bada Dost:600;Dost / Dost+ / Strong:600;Style:600
+Audi|A3:1200;A4:1600;A5:1800;A6:2000;A7:2000;A8:2500;Q3:1200;Q5:1800;Q7:2000;Q8:2800;RS5:2500;RS7:3000
+Bajaj|Qute:450
+Bentley|Bentayga:4000;Continental:3500;Flying Spur:3500
+BMW|1 Series 118d:1200;1 Series X1:1500;2 Series 220:1500;2 Series M2:2800;3 Series 320:1500;3 Series 330:1600;3 Series 340:2500;3 Series M3:2800;3 Series X3:2000;4 Series M4:3000;4 Series X4:2500;5 Series 520:2000;5 Series 525:2200;5 Series 530:2500;5 Series M5:3000;5 Series X5:2500;7 Series 730:2500;7 Series 740:3000;7 Series X7:3000;iX1 EV:2000;iX EV:2500;i5 EV:2500;i7 EV:3000;i8 EV:3500;X6 / 640:2000;XM:3500
+BYD|Atto 3 EV:1000;E6 EV:800;eMax 7 EV:800;Seal EV:1500
+Chevrolet|Aveo:550;Beat:450;Captiva:800;Cruze:700;Enjoy:550;Magna:500;Optra:600;Sail:500;Spark:450;SRV:550;Tavera:650;UVA:500
+Citroen|Basalt:800;C3:800;C3 Aircross:850;C5 Aircross:1000;eC3 EV:800
+Datsun|GO:500;GO+:500;redi-GO:500
+Fiat|118NE:550;Abarth:750;Adventure:700;Aventura:700;Evo:550;Linea:600;Palio:500;Punto:500;Sienna:450;Uno:450;Urban Cross:550
+Force|Cruiser:650;F307:500;Gurkha:750;One:800;Toofan:650;Trax:650;Urbania:1000
+Ford|Aspire:550;EcoSport:650;Endeavour:950;Escort:450;Fiesta:550;Figo:550;Freestyle:550;Fusion:550;Ikon:550;Mondeo:650;Mustang:2000
+Hindustan|Ambassador:600;Contessa:600;Trekker:600
+Honda|Accord:800;Amaze:550;Brio:500;BR-V:650;City (new, 2015+):650;City (old):550;City e:HEV:650;Civic:800;CR-V:1000;Elevate:700;Jazz:550;Mobilio:650;WR-V:650
+Hyundai|Accent:550;Alcazar:700;Aura / Xcent:550;Creta:700;Elantra:750;Eon:450;Exter:550;Getz:450;i10:500;Grand i10 / Nios:500;i20:550;Ioniq 5:1000;Ioniq 6:1300;Kona EV:750;Santa Fe:900;Santro:500;Sonata:600;Tucson:900;Venue:600;Verna:600;Verna (new):700
+Isuzu|D-Max:800;MU7:800;V-Cross:800;Trailblazer / MU-X:800
+Jaguar|F-Pace:2300;F-Type:2300;I-Pace EV:2300;XE:1500;XF:1800;XJ:2500
+Jeep|Compass:900;Grand Cherokee:2000;Meridian:1000;Wrangler:2000
+Kia|Carens:700;Carnival:1200;Carnival (new 2024):1500;EV6:1000;EV9:1500;Seltos:700;Sonet:600
+Lamborghini|Lamborghini:3000
+Land Rover|Defender:2500;Discovery / Sport:1500;Range Rover Evoque:1500;Range Rover Sport:2500;Range Rover Velar:2500;Range Rover Vogue:2500
+Lexus|ES:1500;LM:2000;LS:2000;LX:2000;NX:1500;RX:2000
+Mahindra|Alturas:1000;BE 6 EV:900;BE 07 EV:900;Bolero:700;Bolero Pickup:650;Genio:600;Imperio:600;Invader:600;540 DI / Thar (old):600;Jeeto:450;KUV100:600;Logan:550;Marazzo:650;Marshal:600;Maximo:450;Maxx:650;Quanto:600;Reva EV:500;Rexton:1000;Scorpio:700;Scorpio N:800;Supro:450;Thar (new):700;Thar Roxx:800;TUV300:600;Verito:550;Voyager:550;XUV300 / 400:650;XUV 3XO:600;XUV500:900;XUV700:950;XUV e8 EV:1100;Xylo:700
+Maruti Suzuki|800:400;1000:500;Alto:450;Alto 800:450;Alto K10:450;A-Star:500;Baleno:600;Brezza:700;Celerio:500;Ciaz:600;Dzire:550;Eeco:500;Ertiga:600;Esteem:550;Fronx:600;Grand Vitara:750;Gypsy:600;Ignis:550;Invicto:800;Jimny:700;Kizashi:800;Omni:450;Ritz:550;S-Cross:650;S-Presso:450;Super Carry:450;Swift:550;SX4:650;Versa:500;WagonR:500;XL6:600;Zen:450;Zen Estilo:450
+Mercedes-Benz|A Class:1200;AMG GT:2200;B Class:1200;Benz (old):1200;C Class / CLA / GLC:1700;E Class / GLE:2000;EQS:3000;EQA:2200;EQB:2400;EQC:2600;EQS SUV:3000;GLA:1200;G Wagon:3000;Maybach S Class:3000;Maybach GLS:3000;Maybach EQS SUV:3500;ML:1500;S Class / GLS:2500
+MG|Astor:650;Comet:500;Gloster:850;Hector:800;Hector Plus:900;Windsor:700;ZS EV:700
+Mini|Clubman:1500;Cooper S:1200;Cooper EV:1500;Countryman:1500
+Mitsubishi|Cedia:650;Lancer:650;Montero:900;Outlander:900;Pajero:850;Pajero Sport:900
+Nissan|Evalia:600;Kicks:550;Magnite:600;Micra:500;Sunny:600;Teana:750;Terrano:700;X-Trail:750
+Opel|Astra / Corsa / Vectra:500
+Peugeot|309:550
+Porsche|718:2500;911:3000;Boxster:2000;Cayenne:2500;Macan:2000;Panamera:2500;Taycan:3000
+Renault|Captur:700;Duster:700;Fluence:650;Kiger:550;Koleos:850;Kwid:450;Lodgy:600;Pulse:500;Scala:650;Triber:600
+Rolls-Royce|Rolls-Royce:4500
+Skoda|Fabia:600;Karoq:800;Kodiaq:800;Kushaq:700;Kylaq:700;Laura:800;Octavia:800;Rapid:600;Slavia:650;Superb:1000;Yeti:900
+SsangYong|RX7:800
+Tata|Ace:450;Ace EV:500;Altroz:550;Aria:800;Bolt:500;Curvv EV:700;Dicor Safari:700;Estate:650;Harrier:750;Hexa:750;Indica:600;Indigo:600;Intra:600;Iris:450;Manza:550;Marina:550;Nano:450;Nexon:650;Nexon EV:700;Punch:550;Punch EV:600;Safari:750;Safari (new):800;Sierra:650;Spacio:700;Storme:700;Sumo:700;Sumo Grande:700;Super Ace:550;Tiago:600;Tiago EV:600;Tigor:600;Venture:550;Vista:600;Winger:600;Xenon:650;Zest:500;Zip:450
+Tempo Traveller|Traveller 4 wheel:800;Traveller 6 wheel:900;Trax:650;Urbania:1000
+Toyota|Belta:550;Camry:900;Camry Hybrid:1000;Corolla:700;Corolla Altis:700;Innova Crysta:800;Etios:550;Etios Cross:550;Fortuner (new) / Legender:1200;Fortuner (old):1000;Glanza:650;Hilux:900;Innova Hycross:800;Hyryder:700;Innova:700;Land Cruiser:2000;Liva:500;Prado:2000;Prius:1500;Qualis:600;RAV4:800;Rumion:750;Taisor:650;Urban Cruiser:700;Vellfire:2300;Yaris:650
+Volkswagen|Ameo:650;Beetle:1400;Jetta:850;Passat:900;Polo:600;Taigun:700;Tiguan:1100;Touareg:1500;T-Roc:700;Vento:700;Virtus:650
+Volvo|EX40 EV:1500;S60:1700;V40:1200;XC40:1200;XC60:1700;XC90:2200;S90:2000`;
+const parse=t=>t.split('\n').map(l=>{const[g,r]=l.split('|');return{g,items:r.split(';').map(s=>{const i=s.lastIndexOf(':');return{n:s.slice(0,i),p:s.slice(i+1)===''?null:+s.slice(i+1)}})}});
+const CARS=parse(RAW);
+const ALIAS={'Maruti Suzuki':'maruti suzuki','Mercedes-Benz':'benz merc','Volkswagen':'vw volks wagen','Land Rover':'landrover','Tempo Traveller':'force'};
+
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const rs=n=>'₹'+(+n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9+ ]/g,'');
+const fields=['cust','cphone','reg','car','disc','pay'];
+let mine=store.get('mine',[]),lines=store.get('lines',[]),billNo=store.get('billNo',1),mode='align',editing=false,prices=store.get('prices',{}),company=null,undo=null;
+
+function matches(g,n,q){const hay=norm(g+' '+(ALIAS[g]||'')+' '+n),tight=hay.replace(/ /g,'');
+ return norm(q).split(' ').filter(Boolean).every(w=>hay.includes(w))||tight.includes(norm(q).replace(/ /g,''))}
+const SERVICE={align:'Wheel alignment',full:'Full wash',body:'Full body wash'};
+const key=(x,i)=>mode+'|'+x.g+'|'+i.n;
+const price=(x,i)=>x.mine?i.p:prices[key(x,i)]??i.p;
+function setPrice(x,i,v){
+ if(x.mine){if(v!==null){i.p=v;store.set('mine',mine)}return}
+ if(v===null)delete prices[key(x,i)];else prices[key(x,i)]=v;
+ store.set('prices',prices);
+}
+function groups(){return mode!=='align'&&mine.length?[{g:'My items',items:mine,mine:true},...CARS]:CARS}
+
+function renderList(){
+ const q=$('search').value.trim(),all=groups();
+ $('search').placeholder='Search car or company, e.g. swift, kia, benz';
+ const label='All companies';
+ const opts=[{g:null,n:all.reduce((a,x)=>a+x.items.length,0)},...all.map(x=>({g:x.g,n:x.items.length}))];
+ $('companies').replaceChildren(...opts.map(o=>{const b=el('button',{type:'button',onclick:()=>{company=o.g;$('search').value='';renderList();$('results').scrollTop=0}},el('span',{textContent:o.g||label}),el('small',{textContent:o.n}));b.setAttribute('aria-current',String(!q&&company===o.g));return b}));
+ $('companySel').replaceChildren(...opts.map(o=>el('option',{value:o.g||'',textContent:o.g||label,selected:company===o.g})));
+ const out=[];
+ for(const x of all){
+  if(!q&&company&&x.g!==company)continue;
+  const items=x.items.filter(i=>!q||matches(x.g,i.n,q));if(!items.length)continue;
+  out.push(el('h3',{textContent:x.g}),el('div',{className:'grid'},...items.map(i=>{
+   const p=price(x,i);
+   if(editing)return el('div',{className:'item'},el('span',{textContent:i.n}),el('input',{className:'f',type:'number',min:0,value:p,ariaLabel:`${SERVICE[mode]} price for ${x.g} ${i.n}`,onchange:e=>{setPrice(x,i,e.target.value===''?null:Math.max(0,+e.target.value));e.target.value=price(x,i);say('Price saved')}}));
+   return el('button',{type:'button',className:'item',onclick:()=>pick(x,i)},el('span',{textContent:i.n}),el('b',{textContent:rs(p)}));
+  })));
+ }
+ if(!out.length)out.push(el('div',{className:'empty'},`Nothing matches “${q}”. Check the spelling, or type it in “Add item” on the bill with its price.`));
+ $('results').replaceChildren(...out);
+}
+function pick(x,i){
+ const car=x.g===i.n?i.n:x.g+' '+i.n;
+ if(!x.mine)$('car').value=car;
+ addLine(x.mine?i.n:`${SERVICE[mode]}: ${car}`,price(x,i));
+}
+function addLine(n,p){
+ let l=lines.find(a=>a.n===n&&(p===null||a.p===p));
+ if(l)l.q++;else{l={n,p,q:1};lines.push(l)}
+ renderBill();say(`Added ${n}`);
+ if(l.p===null){const inp=document.querySelector(`[data-price="${lines.indexOf(l)}"]`);inp&&inp.focus()}
+}
+const sub=()=>lines.reduce((a,l)=>a+(l.p||0)*l.q,0);
+const total=()=>Math.max(0,sub()-(+$('disc').value||0));
+function renderBill(){
+ $('billNo').textContent=billNo;
+ $('date').textContent=new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+ if(!lines.length)$('lines').replaceChildren(el('div',{className:'empty',textContent:'No items yet. Pick a car, or add your own below.'}));
+ else{
+  const rows=lines.map((l,k)=>{
+   const amt=el('td',{className:'num',textContent:rs((l.p||0)*l.q)});
+   const upd=()=>{amt.textContent=rs((l.p||0)*l.q);totals()};
+   const q=el('input',{className:'q',type:'number',min:1,value:l.q,ariaLabel:'Quantity of '+l.n,oninput:e=>{l.q=Math.max(0,+e.target.value||0);upd()}});
+   const p=el('input',{className:'r',type:'number',min:0,value:l.p??'',placeholder:'price',ariaLabel:'Price of '+l.n,oninput:e=>{l.p=e.target.value===''?null:Math.max(0,+e.target.value);upd()}});
+   p.dataset.price=k;
+   const x=el('button',{type:'button',className:'x',textContent:'✕',ariaLabel:'Remove '+l.n,onclick:()=>{lines.splice(k,1);renderBill();say('Removed '+l.n,()=>{lines.splice(k,0,l);renderBill()})}});
+   return el('tr',{},el('td',{textContent:l.n}),el('td',{},q),el('td',{},p),amt,el('td',{},x));
+  });
+  const head=el('tr',{},...['Item','Qty','Rate','Amount',''].map(t=>el('th',{textContent:t})));
+  $('lines').replaceChildren(el('table',{},el('thead',{},head),el('tbody',{},...rows)));
+ }
+ totals();
+}
+function totals(){$('total').textContent=rs(total());$('jump').textContent=`View bill: ${rs(total())}`;save()}
+$('jump').onclick=()=>$('billNo').scrollIntoView({behavior:'smooth'});
+function save(){store.set('lines',lines);store.set('billNo',billNo);store.set('draft',Object.fromEntries(fields.map(f=>[f,$(f).value])))}
+function say(t,u){$('msg').replaceChildren(t+' ');if(u)$('msg').append(el('button',{type:'button',textContent:'Undo',onclick:()=>{u();say('Restored')}}))}
+
+$('custom').onsubmit=e=>{e.preventDefault();const n=$('cName').value.trim(),p=+$('cPrice').value;if(!n)return;
+ if($('keep').checked){const m=mine.find(a=>a.n.toLowerCase()===n.toLowerCase());m?m.p=p:mine.push({n,p});store.set('mine',mine);renderList()}
+ addLine(n,p);$('custom').reset()};
+$('new').onclick=()=>{
+ if(!lines.length){say('This bill is already empty.');return}
+ const old={lines,billNo,v:fields.map(f=>$(f).value)};
+ lines=[];billNo++;fields.forEach(f=>$(f).value=f==='pay'?'Cash':'');renderBill();
+ say('New bill started.',()=>{lines=old.lines;billNo=old.billNo;fields.forEach((f,i)=>$(f).value=old.v[i]);renderBill()});
+};
+function buildReceipt(){
+ const p=t=>el('p',{textContent:t}),r=$('receipt');
+ const head=el('div',{className:'c'},el('h2',{textContent:$('biz').value||'Car wash centre'}),p($('addr').value),p($('tel').value));
+ const info=[`Bill no. ${billNo}    Date: ${$('date').textContent}`,$('cust').value&&`Customer: ${$('cust').value}`,$('cphone').value&&`Phone: ${$('cphone').value}`,$('reg').value&&`Vehicle: ${$('reg').value.toUpperCase()}`,$('car').value&&`Car: ${$('car').value}`].filter(Boolean).map(p);
+ const row=(a,tag='td')=>el('tr',{},...a.map((t,i)=>el(tag,{textContent:t,className:i?'num':''})));
+ const table=el('table',{},row(['Item','Qty','Rate','Amount'],'th'),...lines.map(l=>row([l.n,l.q,rs(l.p),rs((l.p||0)*l.q)])));
+ const d=+$('disc').value||0;
+ r.replaceChildren(head,el('hr'),...info,table,...(d?[p(`Subtotal: ${rs(sub())}`),p(`Discount: ${rs(d)}`)]:[]),el('h2',{textContent:`Total: ${rs(total())}`}),p(`Paid by: ${$('pay').value}`),el('p',{className:'c',textContent:'Thank you. Visit again!'}));
+}
+window.addEventListener('beforeprint',buildReceipt);
+$('print').onclick=()=>{
+ if(!lines.length){say('Add at least one item before printing.');return}
+ const k=lines.findIndex(l=>l.p===null||!l.q);
+ if(k>-1){say(`Enter the price and quantity for “${lines[k].n}” first.`);document.querySelector(`[data-price="${k}"]`).focus();return}
+ buildReceipt();
+ if(window.self!==window.top){say('Printing is blocked in this online view. Download the HTML file, open it in Chrome, and print from there.');return}
+ window.print();
+};
+function billText(){
+ const d=+$('disc').value||0;
+ return [$('biz').value||'Car wash centre',`Bill no. ${billNo}, ${$('date').textContent}`,$('reg').value&&`Vehicle: ${$('reg').value.toUpperCase()}`,$('car').value&&`Car: ${$('car').value}`,'',...lines.map(l=>`${l.n} x ${l.q} = ${rs((l.p||0)*l.q)}`),d?`Discount: ${rs(d)}`:null,`Total: ${rs(total())} (${$('pay').value})`].filter(x=>x!==null&&x!==false).join('\n');
+}
+$('copy').onclick=async()=>{
+ if(!lines.length){say('Add at least one item first.');return}
+ if(lines.some(l=>l.p===null)){say('Enter all prices first.');return}
+ try{await navigator.clipboard.writeText(billText());say('Bill copied.')}catch(e){say('Copying was blocked by the browser.')}
+};
+const tabs=[...document.querySelectorAll('[data-mode]')];
+tabs.forEach(t=>t.onclick=()=>{mode=t.dataset.mode;tabs.forEach(o=>o.setAttribute('aria-pressed',o===t));if(company==='My items')company=null;renderList()});
+$('edit').onclick=()=>{editing=!editing;$('edit').textContent=editing?'Done editing':'Edit prices';$('edit').setAttribute('aria-pressed',editing);renderList()};
+$('search').oninput=renderList;
+$('companySel').onchange=e=>{company=e.target.value||null;$('search').value='';renderList()};
+['biz','addr','tel'].forEach(f=>{$(f).value=store.get(f,'');$(f).oninput=()=>store.set(f,$(f).value)});
+const draft=store.get('draft',{});fields.forEach(f=>{if(draft[f])$(f).value=draft[f];$(f).addEventListener('input',totals)});
+renderList();renderBill();
+</script>
+</body>
+</html>
