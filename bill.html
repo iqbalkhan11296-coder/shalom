@@ -108,6 +108,12 @@ button.item:hover{transform:translateY(-2px);border-color:var(--red);box-shadow:
 @media(prefers-reduced-motion:reduce){#splash *{animation:none!important}#splash{animation:fade .3s 1.2s forwards}button{transition:none}}
 @media(max-width:620px){header .mark{height:46px}header .word{height:32px;max-width:calc(100% - 70px)}.contact{flex-basis:100%}}
 @media print{body::before,#splash{display:none!important}body{min-height:0}#receipt img{display:block;margin:0 auto;max-width:100%}#receipt .rm{height:56px}#receipt .rw{width:60mm}}
+.browse.dealers{grid-template-columns:1fr}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;align-items:start}
+.list{display:flex;flex-direction:column;gap:6px}
+.dealer{display:flex;justify-content:space-between;text-align:left;font-weight:700;border-left:5px solid var(--red);padding:11px 12px}
+.carrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--line);border-bottom:3px solid var(--ink);border-radius:8px;padding:8px 12px;margin-bottom:6px}
+.svcs{display:flex;flex-wrap:wrap;gap:6px}.svcs b{color:var(--brand);margin-left:4px}
 </style>
 </head>
 <body>
@@ -133,6 +139,7 @@ button.item:hover{transform:translateY(-2px);border-color:var(--red);box-shadow:
   <button data-mode="align" aria-pressed="true">Alignment</button>
   <button data-mode="full" aria-pressed="false">Car wash (full wash)</button>
   <button data-mode="body" aria-pressed="false">Wash (full body)</button>
+  <button data-mode="dealers" aria-pressed="false">Dealers</button>
   <button id="edit" aria-pressed="false" style="margin-left:auto">Edit prices</button>
  </div>
  <label class="vh" for="search">Search car or service</label>
@@ -237,7 +244,57 @@ function setPrice(x,i,v){
 }
 function groups(){return mode!=='align'&&mine.length?[{g:'My items',items:mine,mine:true},...CARS]:CARS}
 
+// Sample cars only: replace with each dealer's real list. Entry is "Company/Model".
+const DEALERS={
+ 'Car washing':{
+  'Maruti Indus':['Maruti Suzuki/Swift','Maruti Suzuki/Baleno','Maruti Suzuki/Ertiga'],
+  'Maruti Sarati':['Maruti Suzuki/Dzire','Maruti Suzuki/WagonR','Maruti Suzuki/Brezza'],
+  'Popular Maruti':['Maruti Suzuki/Alto K10','Maruti Suzuki/Celerio','Maruti Suzuki/Fronx'],
+  'Muthoot Honda':['Honda/Amaze','Honda/City (new, 2015+)','Honda/Elevate'],
+  'TVS Scooter':['TVS/Jupiter','TVS/Ntorq','TVS/iQube'],
+  'TVS Car Service':['Hyundai/i20','Tata/Nexon','Maruti Suzuki/Swift'],
+  'Ather':['Ather/450X','Ather/Rizta'],
+  'Muthoot Car':['Hyundai/Creta','Kia/Seltos','Toyota/Glanza'],
+  'Incheon Kia':['Kia/Seltos','Kia/Sonet','Kia/Carens'],
+  'Renault':['Renault/Kwid','Renault/Triber','Renault/Kiger'],
+  'Joshi Workshop':['Maruti Suzuki/Swift','Hyundai/i10','Tata/Tiago'],
+  'Nippon Toyota':['Toyota/Glanza','Toyota/Innova Crysta','Toyota/Hyryder']},
+ 'Alignment':{
+  'Popular Mahindra':['Mahindra/Bolero','Mahindra/XUV700','Mahindra/Scorpio N'],
+  'We Two':['Maruti Suzuki/Baleno','Hyundai/Venue','Tata/Punch'],
+  'Joshi Workshop':['Maruti Suzuki/Swift','Hyundai/i10','Tata/Tiago']}};
+let dealer=null; // [column, name]
+const rate=(m,c,n)=>prices[m+'|'+c+'|'+n]??CARS.find(x=>x.g===c)?.items.find(i=>i.n===n)?.p??null;
+const DNAMES=Object.values(DEALERS).flatMap(Object.keys);
+function addDealerCar(m,c,n){
+ const d=dealer[1],cur=$('cust').value;
+ if(lines.length&&DNAMES.includes(cur)&&cur!==d){say(`This bill is for ${cur}. Start a new bill for ${d}.`);return}
+ $('cust').value=d;$('car').value=c+' '+n;
+ addLine(`${SERVICE[m]}: ${c} ${n} (${d})`,rate(m,c,n));
+}
+function renderDealers(){
+ const q=norm($('search').value.trim()),out=[];
+ $('search').placeholder=dealer?'Search this dealer’s cars':'Search dealer';
+ if(!dealer){
+  out.push(el('div',{className:'cols'},...Object.entries(DEALERS).map(([col,list])=>{
+   const names=Object.keys(list).filter(n=>norm(n).includes(q));
+   return el('div',{},el('h3',{textContent:col}),el('div',{className:'list'},...(names.length?names.map(n=>el('button',{type:'button',className:'dealer',onclick:()=>{dealer=[col,n];$('search').value='';renderList();$('results').scrollTop=0}},el('span',{textContent:n}),el('span',{textContent:'›',ariaHidden:'true'}))):[el('div',{className:'empty',textContent:'No dealer matches.'})])));
+  })));
+ }else{
+  const[col,d]=dealer,svc=col==='Alignment'?['align']:['full','body'];
+  out.push(el('button',{type:'button',textContent:'‹ All dealers',onclick:()=>{dealer=null;$('search').value='';renderList()}}),el('h3',{textContent:`${d} (${col.toLowerCase()}, sample cars)`,style:'margin-top:12px'}));
+  const cars=DEALERS[col][d].map(v=>v.split('/')).filter(([c,n])=>norm(c+' '+n).includes(q));
+  out.push(...cars.map(([c,n])=>el('div',{className:'carrow'},el('span',{textContent:c+' '+n}),el('div',{className:'svcs'},...svc.map(m=>{const p=rate(m,c,n);return el('button',{type:'button',onclick:()=>addDealerCar(m,c,n)},{align:'Alignment',full:'Full wash',body:'Full body wash'}[m],el('b',{textContent:p===null?'Enter price':rs(p)}))})))));
+  if(!cars.length)out.push(el('div',{className:'empty',textContent:'No car matches.'}));
+ }
+ $('results').replaceChildren(...out);
+}
 function renderList(){
+ const isD=mode==='dealers';
+ document.querySelector('.browse').classList.toggle('dealers',isD);
+ $('companies').hidden=$('companySel').hidden=$('edit').hidden=isD;
+ $('companies').style.display=$('companySel').style.display=isD?'none':'';
+ if(isD){renderDealers();return}
  const q=$('search').value.trim(),all=groups();
  $('search').placeholder='Search car or company, e.g. swift, kia, benz';
  const label='All companies';
@@ -331,7 +388,7 @@ $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(billText());say('Bill copied.')}catch(e){say('Copying was blocked by the browser.')}
 };
 const tabs=[...document.querySelectorAll('[data-mode]')];
-tabs.forEach(t=>t.onclick=()=>{mode=t.dataset.mode;tabs.forEach(o=>o.setAttribute('aria-pressed',o===t));if(company==='My items')company=null;renderList()});
+tabs.forEach(t=>t.onclick=()=>{mode=t.dataset.mode;dealer=null;if(mode==='dealers'){editing=false;$('edit').textContent='Edit prices';$('edit').setAttribute('aria-pressed','false');$('search').value=''}tabs.forEach(o=>o.setAttribute('aria-pressed',o===t));if(company==='My items')company=null;renderList()});
 $('edit').onclick=()=>{editing=!editing;$('edit').textContent=editing?'Done editing':'Edit prices';$('edit').setAttribute('aria-pressed',editing);renderList()};
 $('search').oninput=renderList;
 $('companySel').onchange=e=>{company=e.target.value||null;$('search').value='';renderList()};
