@@ -947,10 +947,10 @@ const chip=el('div',{id:'cloud',role:'status',hidden:true});document.body.append
 function showStatus(){
  chip.hidden=!session;if(!session)return;
  const n=waiting();
- const text=lastError?(lastError.status===0?`Offline. ${n} change${n===1?'':'s'} waiting.`:'Sync problem: '+lastError.message)
+ const text=lastError?(lastError.status===0?`Offline. ${n} change${n===1?'':'s'} waiting.`:'Problem saving online: '+lastError.message)
   :n?'Saving…':lastSync?'Saved online '+lastSync.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'Connecting…';
  chip.className=lastError?'bad':'';
- chip.replaceChildren(el('span',{textContent:text}),el('button',{type:'button',textContent:'Sync now',onclick:()=>sync()}));
+ chip.replaceChildren(el('span',{textContent:text}),el('button',{type:'button',textContent:'Refresh',onclick:()=>sync()}));
 }
 addEventListener('online',()=>sync());
 addEventListener('focus',()=>sync());
