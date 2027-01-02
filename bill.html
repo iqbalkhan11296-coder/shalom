@@ -248,7 +248,7 @@ body.staff #edit,body.staff #custom label{display:none}
  <div class="tot grand"><span>Total</span><span id="total"></span></div>
  <div class="row2" style="margin-top:8px"><button class="primary" id="print">Print and save</button><button id="new">Save and new bill</button></div>
  <button id="clear" style="width:100%;margin-top:8px">Clear without saving</button>
- <button id="copy" style="width:100%;margin-top:8px">Copy bill as text (for WhatsApp)</button>
+ <button id="copy" style="width:100%;margin-top:8px">Send bill via WhatsApp</button>
  <div id="msg" role="status"></div>
 </section>
 </main>
@@ -499,12 +499,23 @@ $('clear').onclick=()=>{
 };
 function billText(){
  const d=+$('disc').value||0;
- return [$('biz').value||'Car wash centre',`Bill no. ${billNo}, ${$('date').textContent}`,$('reg').value&&`Vehicle: ${$('reg').value.toUpperCase()}`,$('car').value&&`Car: ${$('car').value}`,'',...billLines().map(l=>`${withExtra(l)} x ${l.q} = ${rs((l.p||0)*l.q)}`),d?`Discount: ${rs(d)}`:null,`Total: ${rs(total())} (${$('pay').value})`].filter(x=>x!==null&&x!==false).join('\n');
+ return [$('biz').value||'Car wash centre',`Bill no. ${billNo}, ${$('date').textContent}`,$('cust').value.trim()&&`Customer: ${$('cust').value.trim()}`||null,$('reg').value&&`Vehicle: ${$('reg').value.toUpperCase()}`||null,$('car').value&&`Car: ${$('car').value}`||null,'',...billLines().map(l=>`${withExtra(l)} x ${l.q} = ${rs((l.p||0)*l.q)}`),d?`Discount: ${rs(d)}`:null,`Total: ${rs(total())} (${$('pay').value})`].filter(x=>x!==null&&x!==false).join('\n');
 }
-$('copy').onclick=async()=>{
- if(!lines.length){say('Add at least one item first.');return}
- if(lines.some(l=>l.p===null)){say('Enter all prices first.');return}
- try{await navigator.clipboard.writeText(billText());say('Bill copied.')}catch(e){say('Copying was blocked by the browser.')}
+// WhatsApp needs the country code; ten digits is taken as an Indian mobile
+function waNumber(v){
+ const plus=v.trim().startsWith('+');let d=v.replace(/\D/g,'');
+ if(plus)return d.length>=8&&d.length<=15?d:'';
+ d=d.replace(/^0+/,'');
+ return d.length===10?'91'+d:d.length===12&&d.startsWith('91')?d:'';
+}
+$('copy').onclick=()=>{
+ if(!ready())return;
+ const n=waNumber($('cphone').value);
+ if(!n){say($('cphone').value.trim()?'Check the customer phone number. Enter all 10 digits.':'Enter the customer phone number first.');$('cphone').focus();return}
+ if(!saveBill())return;
+ const w=window.open(`https://wa.me/${n}?text=${encodeURIComponent(billText())}`,'_blank');
+ if(!w){say('The browser blocked WhatsApp. Allow pop-ups for this page, then try again.');return}
+ w.opener=null;say(`Bill ${billNo} saved. Press send in WhatsApp.`);
 };
 const tabs=[...document.querySelectorAll('[data-mode]')];
 tabs.forEach(t=>t.onclick=()=>{mode=t.dataset.mode;dealer=null;if(mode==='dealers'){editing=false;$('edit').textContent='Edit prices';$('edit').setAttribute('aria-pressed','false');$('search').value=''}tabs.forEach(o=>o.setAttribute('aria-pressed',o===t));if(company==='My items')company=null;renderList()});
