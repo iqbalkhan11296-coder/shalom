@@ -175,6 +175,7 @@ aside .back{margin-top:auto;border:1px solid #fff6;text-align:center}
 @media print{#welcome{display:none}}
 .dealer.tile{flex-direction:column;gap:2px;min-height:112px;background:#fff}.dealer.tile b{font-size:22px;color:var(--brand)}.dealer.tile small{color:var(--mut);font-weight:500}
 #admin .list{margin-bottom:16px}
+@media(min-width:761px){aside{padding-bottom:58px!important}}
 .report{display:flex;flex-direction:column;gap:12px}.report h2,.report h3{margin:0}
 body>header,main,#jump,#splash{display:none!important}
 aside a.back{color:#fff}a.back{text-align:center;text-decoration:underline;color:var(--brand);padding:6px}aside .back{margin-top:0}aside button.back{margin-top:auto}
@@ -596,12 +597,19 @@ function dashTab(sold){
  const recent=[...bills].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).slice(0,5).map(b=>tr(String(b.no),nice(b.date),b.cust||b.car||'Walk-in',b.pay,rs(b.total)));
  return el('div',{className:'dgrid'},weekChart(),payChart(sold),serviceChart(sold),panel('Latest bills',table(['No.','Date','Customer','Paid by','Total'],recent,'No bills saved yet.'),btn('See all bills',()=>goTab('bills'))));
 }
+let picked=null;
+// "Today" also fetches the latest records
+async function refreshNow(){
+ note('Refreshing…');await sync();reloadData();drawAdmin();
+ note(lastError?'Could not refresh: '+lastError.message:'Up to date.');
+}
 function drawAdmin(){
  const sold=bills.filter(inRange),spent=expenses.filter(inRange),sales=sum(sold,b=>b.total),cost=sum(spent,x=>x.amount);
  const due=sum(bills.filter(b=>b.pay==='Credit'),b=>b.total);
- const[f1,f]=inp('From',{type:'date',value:from}),[f2,t]=inp('To',{type:'date',value:to});
- f.onchange=()=>{from=f.value;drawAdmin()};t.onchange=()=>{to=t.value;drawAdmin()};
- const chip=(label,a,b)=>{const x=btn(label,()=>{from=a;to=b;drawAdmin()},'chip');x.setAttribute('aria-pressed',from===a&&to===b);return x};
+ const[f1,f]=inp('From',{type:'date',value:picked?.from??from}),[f2,t]=inp('To',{type:'date',value:picked?.to??to});
+ f.onchange=t.onchange=()=>picked={from:f.value,to:t.value};   // nothing changes until Apply filter
+ const apply=btn('Apply filter',()=>{if(f.value&&t.value&&f.value>t.value){note('The From date is after the To date.');return}from=f.value;to=t.value;picked=null;drawAdmin()},'primary');
+ const chip=(label,a,b)=>{const x=btn(label,()=>{from=a;to=b;picked=null;drawAdmin();if(label==='Today')refreshNow()},'chip');x.setAttribute('aria-pressed',from===a&&to===b);return x};
  const stat=(k,v,s,c='')=>el('div',{className:'stat '+c},el('small',{textContent:k}),el('strong',{textContent:v}),el('span',{textContent:s}));
  const nav=PAGES.map(([k,n])=>{const x=btn(n,()=>goTab(k));x.dataset.tab=k;x.setAttribute('aria-current',tab===k);return x});
  const dated=['dash','bills','exp','deal'].includes(tab);
@@ -609,7 +617,7 @@ function drawAdmin(){
  $('admin').replaceChildren(el('div',{className:'shell'},
   el('aside',{},el('img',{src:$('logoMark').src,alt:'Shalom Tyres'}),el('strong',{textContent:'Admin'}),el('nav',{},...nav),btn('Lock admin',()=>{unlocked=false;drawLock()},'back'),el('a',{href:location.protocol==='file:'?'car-billing.html':'index.html',textContent:'Open billing page',className:'back'})),
   el('div',{className:'page'},
-   el('div',{className:'top'},el('h2',{textContent:PAGES.find(p=>p[0]===tab)[1]}),...(dated?[el('div',{className:'filters'},chip('Today',today(),today()),chip('7 days',dayBack(6),today()),chip('This month',today().slice(0,8)+'01',today()),chip('All time','',''),f1,f2)]:[])),
+   el('div',{className:'top'},el('h2',{textContent:PAGES.find(p=>p[0]===tab)[1]}),...(dated?[el('div',{className:'filters'},chip('Today',today(),today()),chip('7 days',dayBack(6),today()),chip('This month',today().slice(0,8)+'01',today()),chip('All time','',''),f1,f2,apply)]:[])),
    ...(dated&&tab!=='deal'?[el('div',{className:'stats'},stat('Sales',rs(sales),`${sold.length} bill${sold.length===1?'':'s'}`,'red'),stat('Expenses',rs(cost),`${spent.length} entr${spent.length===1?'y':'ies'}`),stat('Sales minus expenses',rs(sales-cost),'for these dates'),stat('Credit pending',rs(due),'all dates'))]:[]),
    el('div',{id:'amsg',role:'status'}),
    tab==='dash'?body:el('div',{className:'card'},body))));
