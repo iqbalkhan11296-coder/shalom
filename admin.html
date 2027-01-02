@@ -177,6 +177,7 @@ aside .back{margin-top:auto;border:1px solid #fff6;text-align:center}
 #admin .list{margin-bottom:16px}
 @media(min-width:761px){aside{padding-bottom:58px!important}}
 .report{display:flex;flex-direction:column;gap:12px}.report h2,.report h3{margin:0}
+.who{margin-bottom:10px}td .extra{display:block;color:var(--mut);font-size:12px}
 body>header,main,#jump,#splash{display:none!important}
 aside a.back{color:#fff}a.back{text-align:center;text-decoration:underline;color:var(--brand);padding:6px}aside .back{margin-top:0}aside button.back{margin-top:auto}
 #cloud{position:fixed;left:10px;bottom:10px;z-index:45;display:flex;gap:8px;align-items:center;background:var(--ink);color:#fff;border-radius:999px;padding:5px 6px 5px 14px;font-size:12px;max-width:calc(100% - 20px);box-shadow:0 4px 14px #0004}#cloud[hidden]{display:none}#cloud.bad{background:#8f0d08}
@@ -338,14 +339,18 @@ const SAMPLE={
   'Joshi Workshop':['Maruti Suzuki/Swift','Hyundai/i10','Tata/Tiago']}};
 let DEALERS=store.get('dealers',null)||structuredClone(SAMPLE);
 const carParts=v=>{const i=v.indexOf('/');return[v.slice(0,i),v.slice(i+1)]};
-let dealer=null; // [column, name]
+let dealer=null,chassis='',showroom='';
+// Showroom and chassis number travel with each car on the bill
+const extra=l=>[l.sr&&'Showroom: '+l.sr,l.ch&&'Chassis: '+l.ch].filter(Boolean).join(', ');
+const withExtra=(l,t=l.n)=>extra(l)?`${t} (${extra(l)})`:t; // [column, name]
 const rate=(m,c,n)=>prices[m+'|'+c+'|'+n]??CARS.find(x=>x.g===c)?.items.find(i=>i.n===n)?.p??null;
 const dealerNames=()=>Object.values(DEALERS).flatMap(Object.keys);
 function addDealerCar(m,c,n){
  const d=dealer[1],cur=$('cust').value;
  if(lines.length&&dealerNames().includes(cur)&&cur!==d){say(`This bill is for ${cur}. Start a new bill for ${d}.`);return}
  $('cust').value=d;$('car').value=(c+' '+n).trim();
- addLine(`${SERVICE[m]}: ${(c+' '+n).trim()} (${d})`,rate(m,c,n));
+ addLine(`${SERVICE[m]}: ${(c+' '+n).trim()} (${d})`,rate(m,c,n),{ch:chassis.trim().toUpperCase(),sr:showroom.trim()});
+ if(chassis){chassis='';const box=document.querySelector('.who input');if(box)box.value=''}
 }
 function openDealer(tile,col,n){
  if(document.querySelector('.dealer.pick'))return;
@@ -364,6 +369,8 @@ function renderDealers(){
  }else{
   const[col,d]=dealer,svc=col==='Alignment'?['align']:['full','body'];
   out.push(el('button',{type:'button',textContent:'‹ All dealers',onclick:()=>{dealer=null;$('search').value='';renderList()}}),el('h3',{textContent:`${d} (${col.toLowerCase()}${JSON.stringify(DEALERS[col][d])===JSON.stringify(SAMPLE[col]?.[d])?', sample cars':''})`,style:'margin-top:12px'}));
+  const field=(label,value,set)=>el('label',{},label,el('input',{className:'f',value,autocomplete:'off',oninput:e=>set(e.target.value)}));
+  out.push(el('div',{className:'row2 who'},field('Chassis number',chassis,v=>chassis=v),field('Showroom name',showroom,v=>showroom=v)));
   const cars=DEALERS[col][d].map(carParts).filter(([c,n])=>norm(c+' '+n).includes(q));
   out.push(...cars.map(([c,n])=>el('div',{className:'carrow'},el('span',{textContent:(c+' '+n).trim()}),el('div',{className:'svcs'},...svc.map(m=>{const p=rate(m,c,n);return el('button',{type:'button',onclick:()=>addDealerCar(m,c,n)},{align:'Alignment',full:'Full wash',body:'Full body wash'}[m],el('b',{textContent:p===null?'Enter price':rs(p)}))})))));
   if(!cars.length)out.push(el('div',{className:'empty',textContent:'No car matches.'}));
@@ -400,9 +407,9 @@ function pick(x,i){
  if(!x.mine)$('car').value=car;
  addLine(x.mine?i.n:`${SERVICE[mode]}: ${car}`,price(x,i));
 }
-function addLine(n,p){
- let l=lines.find(a=>a.n===n&&(p===null||a.p===p));
- if(l)l.q++;else{l={n,p,q:1};lines.push(l)}
+function addLine(n,p,info={}){
+ let l=lines.find(a=>a.n===n&&(p===null||a.p===p)&&(a.ch||'')===(info.ch||'')&&(a.sr||'')===(info.sr||''));
+ if(l)l.q++;else{l={n,p,q:1,...(info.ch?{ch:info.ch}:{}),...(info.sr?{sr:info.sr}:{})};lines.push(l)}
  renderBill();say(`Added ${n}`);
  if(l.p===null){const inp=document.querySelector(`[data-price="${lines.indexOf(l)}"]`);inp&&inp.focus()}
 }
@@ -420,7 +427,7 @@ function renderBill(){
    const p=el('input',{className:'r',type:'number',min:0,value:l.p??'',placeholder:'price',ariaLabel:'Price of '+l.n,oninput:e=>{l.p=e.target.value===''?null:Math.max(0,+e.target.value);upd()}});
    p.dataset.price=k;
    const x=el('button',{type:'button',className:'x',textContent:'✕',ariaLabel:'Remove '+l.n,onclick:()=>{lines.splice(k,1);renderBill();say('Removed '+l.n,()=>{lines.splice(k,0,l);renderBill()})}});
-   return el('tr',{},el('td',{textContent:l.n}),el('td',{},q),el('td',{},p),amt,el('td',{},x));
+   return el('tr',{},el('td',{},l.n,...(extra(l)?[el('small',{className:'extra',textContent:extra(l)})]:[])),el('td',{},q),el('td',{},p),amt,el('td',{},x));
   });
   const head=el('tr',{},...['Item','Qty','Rate','Amount',''].map(t=>el('th',{textContent:t})));
   $('lines').replaceChildren(el('table',{},el('thead',{},head),el('tbody',{},...rows)));
@@ -437,13 +444,13 @@ $('custom').onsubmit=e=>{e.preventDefault();const n=$('cName').value.trim(),p=+$
  addLine(n,p);$('custom').reset()};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 let printing=null;
-const current=()=>({no:billNo,date:today(),time:new Date().toTimeString().slice(0,8),cust:$('cust').value.trim(),phone:$('cphone').value.trim(),reg:$('reg').value.trim().toUpperCase(),car:$('car').value.trim(),lines:lines.map(l=>({n:l.n,p:l.p,q:l.q})),disc:+$('disc').value||0,pay:$('pay').value,total:total()});
+const current=()=>({no:billNo,date:today(),time:new Date().toTimeString().slice(0,8),cust:$('cust').value.trim(),phone:$('cphone').value.trim(),reg:$('reg').value.trim().toUpperCase(),car:$('car').value.trim(),lines:lines.map(l=>({...l})),disc:+$('disc').value||0,pay:$('pay').value,total:total()});
 function buildReceipt(){
  const B=printing||current(),p=t=>el('p',{textContent:t}),r=$('receipt');
  const head=el('div',{className:'c'},el('img',{className:'rm',src:$('logoMark').src,alt:''}),el('img',{className:'rw',src:$('logoWord').src,alt:$('biz').value}),p($('addr').value),p($('tel').value));
  const info=[`Bill no. ${B.no}    Date: ${new Date(B.date+'T00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}`,B.cust&&`Customer: ${B.cust}`,B.phone&&`Phone: ${B.phone}`,B.reg&&`Vehicle: ${B.reg}`,B.car&&`Car: ${B.car}`].filter(Boolean).map(p);
  const row=(a,tag='td')=>el('tr',{},...a.map((t,i)=>el(tag,{textContent:t,className:i?'num':''})));
- const tbl=el('table',{},row(['Item','Qty','Rate','Amount'],'th'),...B.lines.map(l=>row([l.n,l.q,rs(l.p),rs(l.p*l.q)])));
+ const tbl=el('table',{},row(['Item','Qty','Rate','Amount'],'th'),...B.lines.map(l=>row([withExtra(l),l.q,rs(l.p),rs(l.p*l.q)])));
  r.replaceChildren(head,el('hr'),...info,tbl,...(B.disc?[p(`Subtotal: ${rs(B.lines.reduce((t,l)=>t+l.p*l.q,0))}`),p(`Discount: ${rs(B.disc)}`)]:[]),el('h2',{textContent:`Total: ${rs(B.total)}`}),p(`Paid by: ${B.pay}`),el('p',{className:'c',textContent:'Thank you. Visit again!'}));
 }
 window.addEventListener('beforeprint',buildReceipt);
@@ -480,7 +487,7 @@ $('clear').onclick=()=>{
 };
 function billText(){
  const d=+$('disc').value||0;
- return [$('biz').value||'Car wash centre',`Bill no. ${billNo}, ${$('date').textContent}`,$('reg').value&&`Vehicle: ${$('reg').value.toUpperCase()}`,$('car').value&&`Car: ${$('car').value}`,'',...lines.map(l=>`${l.n} x ${l.q} = ${rs((l.p||0)*l.q)}`),d?`Discount: ${rs(d)}`:null,`Total: ${rs(total())} (${$('pay').value})`].filter(x=>x!==null&&x!==false).join('\n');
+ return [$('biz').value||'Car wash centre',`Bill no. ${billNo}, ${$('date').textContent}`,$('reg').value&&`Vehicle: ${$('reg').value.toUpperCase()}`,$('car').value&&`Car: ${$('car').value}`,'',...lines.map(l=>`${withExtra(l)} x ${l.q} = ${rs((l.p||0)*l.q)}`),d?`Discount: ${rs(d)}`:null,`Total: ${rs(total())} (${$('pay').value})`].filter(x=>x!==null&&x!==false).join('\n');
 }
 $('copy').onclick=async()=>{
  if(!lines.length){say('Add at least one item first.');return}
@@ -600,6 +607,7 @@ function dashTab(sold){
 let picked=null;
 // "Today" also fetches the latest records
 async function refreshNow(){
+
  note('Refreshing…');await sync();reloadData();drawAdmin();
  note(lastError?'Could not refresh: '+lastError.message:'Up to date.');
 }
@@ -693,8 +701,8 @@ function menuTab(){
 function billsTab(){
  const[sl,search]=inp('Find a bill (name, vehicle, car or bill no.)',{type:'search'}),list=el('div');
  const draw=()=>{const q=search.value.trim().toLowerCase();
-  const rows=bills.filter(b=>q?[b.no,b.cust,b.reg,b.car,b.phone].join(' ').toLowerCase().includes(q):inRange(b)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(b=>{
-   const items=el('details',{},el('summary',{textContent:`${b.lines.length} item${b.lines.length===1?'':'s'}`}),...b.lines.map(l=>el('div',{textContent:`${l.n} × ${l.q} = ${rs(l.p*l.q)}`})),...(b.disc?[el('div',{textContent:`Discount ${rs(b.disc)}`})]:[]));
+  const rows=bills.filter(b=>q?[b.no,b.cust,b.reg,b.car,b.phone,...b.lines.map(extra)].join(' ').toLowerCase().includes(q):inRange(b)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(b=>{
+   const items=el('details',{},el('summary',{textContent:`${b.lines.length} item${b.lines.length===1?'':'s'}`}),...b.lines.map(l=>el('div',{textContent:`${withExtra(l)} × ${l.q} = ${rs(l.p*l.q)}`})),...(b.disc?[el('div',{textContent:`Discount ${rs(b.disc)}`})]:[]));
    const acts=el('div',{className:'acts'},btn('Print',()=>printBill(b)),btn('Remove',()=>removeFrom(bills,b,'Bill '+b.no)));
    if(b.pay==='Credit'){const s=el('select',{ariaLabel:'Mark bill '+b.no+' as paid',onchange:()=>{b.pay=s.value;commit(`Bill ${b.no} marked as paid.`,()=>b.pay='Credit')}},...['Mark paid…','Cash','UPI','Card'].map(o=>el('option',{textContent:o})));acts.prepend(s)}
    return tr(String(b.no),nice(b.date),[b.cust,b.reg,b.car].filter(Boolean).join(', ')||'Walk-in',items,b.pay,rs(b.total),acts)});
@@ -758,8 +766,8 @@ function dealerReport(col,d){
  const billRows=rows.map(({b,amount,lines})=>{
   const acts=el('div',{className:'acts'},btn('Print',()=>printBill(b)));
   if(b.pay==='Credit'){const s=el('select',{ariaLabel:'Mark bill '+b.no+' as paid',onchange:()=>{b.pay=s.value;commit(`Bill ${b.no} marked as paid.`,()=>b.pay='Credit')}},...['Mark paid…','Cash','UPI','Card'].map(o=>el('option',{textContent:o})));acts.prepend(s)}
-  return tr(String(b.no),nice(b.date),el('div',{},...lines.map(l=>el('div',{textContent:`${l.n.replace(` (${d})`,'')} × ${l.q}`}))),b.pay,rs(amount),acts)});
- const csv=()=>'\ufeff'+[['Dealer','Section','Bill','Date','Items','Paid by','Amount'],...rows.map(({b,amount,lines})=>[d,col,b.no,b.date,lines.map(l=>`${l.n.replace(` (${d})`,'')} x${l.q}`).join('; '),b.pay,amount])].map(r=>r.map(cell).join(',')).join('\r\n');
+  return tr(String(b.no),nice(b.date),el('div',{},...lines.map(l=>el('div',{textContent:`${withExtra(l,l.n.replace(` (${d})`,''))} × ${l.q}`}))),b.pay,rs(amount),acts)});
+ const csv=()=>'\ufeff'+[['Dealer','Section','Bill','Date','Items','Showroom','Chassis number','Paid by','Amount'],...rows.map(({b,amount,lines})=>[d,col,b.no,b.date,lines.map(l=>`${l.n.replace(` (${d})`,'')} x${l.q}`).join('; '),lines.map(l=>l.sr).filter(Boolean).join('; '),lines.map(l=>l.ch).filter(Boolean).join('; '),b.pay,amount])].map(r=>r.map(cell).join(',')).join('\r\n');
  return el('div',{className:'report'},
   el('div',{className:'top'},btn('‹ All dealers',()=>{dealOpen=null;drawAdmin()}),btn('Download report (CSV)',()=>download(`${d.replace(/[^\w]+/g,'-')}-${today()}.csv`,csv(),'text/csv'),'primary')),
   el('h2',{textContent:`${d} (${col})`}),
@@ -789,7 +797,7 @@ function dataTab(){
  const csv=rows=>'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n');
  return el('div',{className:'data'},el('p',{textContent:'Your records are saved online in Supabase. You can also download a copy here.'}),
   btn('Download backup',()=>download(`shalom-backup-${today()}.json`,JSON.stringify(Object.fromEntries(KEYS.filter(k=>k!=='pin').map(k=>[k,store.get(k,undefined)]))),'application/json'),'primary'),
-  btn('Download sales for Excel (CSV)',()=>download(`sales-${today()}.csv`,csv([['Bill','Date','Customer','Vehicle','Car','Items','Discount','Paid by','Total'],...bills.filter(inRange).map(b=>[b.no,b.date,b.cust,b.reg,b.car,b.lines.map(l=>`${l.n} x${l.q}`).join('; '),b.disc,b.pay,b.total])]),'text/csv')),
+  btn('Download sales for Excel (CSV)',()=>download(`sales-${today()}.csv`,csv([['Bill','Date','Customer','Vehicle','Car','Items','Showroom','Chassis number','Discount','Paid by','Total'],...bills.filter(inRange).map(b=>[b.no,b.date,b.cust,b.reg,b.car,b.lines.map(l=>`${l.n} x${l.q}`).join('; '),b.lines.map(l=>l.sr).filter(Boolean).join('; '),b.lines.map(l=>l.ch).filter(Boolean).join('; '),b.disc,b.pay,b.total])]),'text/csv')),
   btn('Download expenses for Excel (CSV)',()=>download(`expenses-${today()}.csv`,csv([['Date','Type','Details','Amount'],...expenses.filter(inRange).map(x=>[x.date,x.type,x.note,x.amount])]),'text/csv')));
 }
 /* ---------- Supabase ---------- */
@@ -810,7 +818,7 @@ const COLS={
 const TABLES=Object.keys(COLS),MENU=['companies','car_models','dealers','dealer_cars','extra_items','settings'];
 const NUMERIC=['sort','base_price','alignment_price','full_wash_price','body_wash_price','price','discount','total','amount'];
 const tidyRow=(t,r)=>Object.fromEntries(COLS[t].map(c=>[c,
- c==='lines'?(r[c]||[]).map(l=>({n:l.n,p:+l.p,q:+l.q})):NUMERIC.includes(c)?(r[c]==null?null:+r[c]):(r[c]??'')]));
+ c==='lines'?(r[c]||[]).map(l=>({n:l.n,p:+l.p,q:+l.q,...(l.ch?{ch:l.ch}:{}),...(l.sr?{sr:l.sr}:{})})):NUMERIC.includes(c)?(r[c]==null?null:+r[c]):(r[c]??'')]));
 const byId=(t,rows)=>Object.fromEntries(rows.map(r=>[r.id,tidyRow(t,r)]));
 
 // What this browser holds, and the same thing as table rows
