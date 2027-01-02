@@ -230,6 +230,10 @@ body.staff #edit,body.staff #custom label{display:none}
   <label>Vehicle number<input class="f" id="reg" placeholder="KL 07 AB 1234" style="text-transform:uppercase"></label>
   <label>Car<input class="f" id="car" placeholder="Fills when you pick"></label>
  </div>
+ <div class="row2">
+  <label>Chassis number<input class="f" id="chassis" autocomplete="off" style="text-transform:uppercase"></label>
+  <label>Showroom name<input class="f" id="showroom" autocomplete="off"></label>
+ </div>
  <div id="lines"></div>
  <form id="custom">
   <div class="add">
@@ -305,7 +309,7 @@ CARS=store.get('cars',null)||parse(RAW);
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const rs=n=>'₹'+(+n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 const norm=s=>s.toLowerCase().replace(/[^a-z0-9+ ]/g,'');
-const fields=['cust','cphone','reg','car','disc','pay'];
+const fields=['cust','cphone','reg','car','disc','pay','chassis','showroom'];
 let mine=store.get('mine',[]),lines=store.get('lines',[]),billNo=store.get('billNo',1),mode='align',editing=false,prices=store.get('prices',{}),company=null,undo=null;
 
 function matches(g,n,q){const hay=norm(g+' '+(ALIAS[g]||'')+' '+n),tight=hay.replace(/ /g,'');
@@ -341,7 +345,7 @@ const SAMPLE={
   'Joshi Workshop':['Maruti Suzuki/Swift','Hyundai/i10','Tata/Tiago']}};
 let DEALERS=store.get('dealers',null)||structuredClone(SAMPLE);
 const carParts=v=>{const i=v.indexOf('/');return[v.slice(0,i),v.slice(i+1)]};
-let dealer=null,chassis='',showroom='';
+let dealer=null;
 // Showroom and chassis number travel with each car on the bill
 const extra=l=>[l.sr&&'Showroom: '+l.sr,l.ch&&'Chassis: '+l.ch].filter(Boolean).join(', ');
 const withExtra=(l,t=l.n)=>extra(l)?`${t} (${extra(l)})`:t; // [column, name]
@@ -351,8 +355,7 @@ function addDealerCar(m,c,n){
  const d=dealer[1],cur=$('cust').value;
  if(lines.length&&dealerNames().includes(cur)&&cur!==d){say(`This bill is for ${cur}. Start a new bill for ${d}.`);return}
  $('cust').value=d;$('car').value=(c+' '+n).trim();
- addLine(`${SERVICE[m]}: ${(c+' '+n).trim()} (${d})`,rate(m,c,n),{ch:chassis.trim().toUpperCase(),sr:showroom.trim()});
- if(chassis){chassis='';const box=document.querySelector('.who input');if(box)box.value=''}
+ addLine(`${SERVICE[m]}: ${(c+' '+n).trim()} (${d})`,rate(m,c,n));
 }
 function openDealer(tile,col,n){
  if(document.querySelector('.dealer.pick'))return;
@@ -371,8 +374,6 @@ function renderDealers(){
  }else{
   const[col,d]=dealer,svc=col==='Alignment'?['align']:['full','body'];
   out.push(el('button',{type:'button',textContent:'‹ All dealers',onclick:()=>{dealer=null;$('search').value='';renderList()}}),el('h3',{textContent:`${d} (${col.toLowerCase()}${JSON.stringify(DEALERS[col][d])===JSON.stringify(SAMPLE[col]?.[d])?', sample cars':''})`,style:'margin-top:12px'}));
-  const field=(label,value,set)=>el('label',{},label,el('input',{className:'f',value,autocomplete:'off',oninput:e=>set(e.target.value)}));
-  out.push(el('div',{className:'row2 who'},field('Chassis number',chassis,v=>chassis=v),field('Showroom name',showroom,v=>showroom=v)));
   const cars=DEALERS[col][d].map(carParts).filter(([c,n])=>norm(c+' '+n).includes(q));
   out.push(...cars.map(([c,n])=>el('div',{className:'carrow'},el('span',{textContent:(c+' '+n).trim()}),el('div',{className:'svcs'},...svc.map(m=>{const p=rate(m,c,n);return el('button',{type:'button',onclick:()=>addDealerCar(m,c,n)},{align:'Alignment',full:'Full wash',body:'Full body wash'}[m],el('b',{textContent:p===null?'Enter price':rs(p)}))})))));
   if(!cars.length)out.push(el('div',{className:'empty',textContent:'No car matches.'}));
@@ -446,9 +447,15 @@ $('custom').onsubmit=e=>{e.preventDefault();const n=$('cName').value.trim(),p=+$
  addLine(n,p);$('custom').reset()};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 let printing=null;
+function billLines(){
+ const out=lines.map(l=>({...l})),ch=$('chassis').value.trim().toUpperCase(),sr=$('showroom').value.trim();
+ const t=out.find(l=>dealerNames().some(d=>l.n.endsWith(`(${d})`)))||out[0];
+ if(t){if(ch)t.ch=ch;if(sr)t.sr=sr}
+ return out;
+}
 let draftId=store.get('draftId',null);
 function draft_(){if(!draftId){draftId=Date.now().toString(36)+Math.random().toString(36).slice(2,8);store.set('draftId',draftId)}return draftId}
-const current=()=>({id:draft_(),no:billName(billNo),date:today(),time:new Date().toTimeString().slice(0,8),cust:$('cust').value.trim(),phone:$('cphone').value.trim(),reg:$('reg').value.trim().toUpperCase(),car:$('car').value.trim(),lines:lines.map(l=>({...l})),disc:+$('disc').value||0,pay:$('pay').value,total:total()});
+const current=()=>({id:draft_(),no:billName(billNo),date:today(),time:new Date().toTimeString().slice(0,8),cust:$('cust').value.trim(),phone:$('cphone').value.trim(),reg:$('reg').value.trim().toUpperCase(),car:$('car').value.trim(),lines:billLines(),disc:+$('disc').value||0,pay:$('pay').value,total:total()});
 function buildReceipt(){
  const B=printing||current(),p=t=>el('p',{textContent:t}),r=$('receipt');
  const head=el('div',{className:'c'},el('img',{className:'rm',src:$('logoMark').src,alt:''}),el('img',{className:'rw',src:$('logoWord').src,alt:$('biz').value}),p($('addr').value),p($('tel').value));
@@ -492,7 +499,7 @@ $('clear').onclick=()=>{
 };
 function billText(){
  const d=+$('disc').value||0;
- return [$('biz').value||'Car wash centre',`Bill no. ${billNo}, ${$('date').textContent}`,$('reg').value&&`Vehicle: ${$('reg').value.toUpperCase()}`,$('car').value&&`Car: ${$('car').value}`,'',...lines.map(l=>`${withExtra(l)} x ${l.q} = ${rs((l.p||0)*l.q)}`),d?`Discount: ${rs(d)}`:null,`Total: ${rs(total())} (${$('pay').value})`].filter(x=>x!==null&&x!==false).join('\n');
+ return [$('biz').value||'Car wash centre',`Bill no. ${billNo}, ${$('date').textContent}`,$('reg').value&&`Vehicle: ${$('reg').value.toUpperCase()}`,$('car').value&&`Car: ${$('car').value}`,'',...billLines().map(l=>`${withExtra(l)} x ${l.q} = ${rs((l.p||0)*l.q)}`),d?`Discount: ${rs(d)}`:null,`Total: ${rs(total())} (${$('pay').value})`].filter(x=>x!==null&&x!==false).join('\n');
 }
 $('copy').onclick=async()=>{
  if(!lines.length){say('Add at least one item first.');return}
